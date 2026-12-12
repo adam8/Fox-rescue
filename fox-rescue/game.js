@@ -18,6 +18,8 @@ const DRAGON_START_AREA = [680, 775];
 const field = document.querySelector("#field");
 const render = createRenderer(field);
 const overlay = document.querySelector("#overlay");
+const card = document.querySelector("#card");
+const celebration = document.querySelector("#celebration");
 const countdown = document.querySelector("#countdown");
 const message = document.querySelector("#message");
 const detail = document.querySelector("#detail");
@@ -29,10 +31,12 @@ const start = document.querySelector("#start");
 const changeHero = document.querySelector("#change-hero");
 const action = document.querySelector("#action");
 const score = document.querySelector("#score");
+const scorePanel = score.closest(".score");
 const dragonLabel = document.querySelector("#dragon-status");
 const announcement = document.querySelector("#announcement");
 const buttons = [...document.querySelectorAll(".direction")];
 const held = new Map();
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const movementKeys = new Map([["ArrowLeft", -1], ["KeyA", -1], ["ArrowRight", 1], ["KeyD", 1]]);
 const dragonLabels = {
   waiting: "Dragon at risk",
@@ -70,6 +74,30 @@ let displayedNumber = null;
 function clearInput() {
   held.clear();
   for (const button of buttons) button.classList.remove("is-held");
+}
+
+function pop(element, from = 1, peak = 1.13) {
+  if (reducedMotion.matches) return;
+  element.animate([{ scale: from }, { scale: peak, offset: .42 }, { scale: 1 }], {
+    duration: 340,
+    easing: "ease-out",
+  });
+}
+
+function celebrate() {
+  if (reducedMotion.matches) return;
+  const colors = ["#e27595", "#a984cb", "#f2c24d", "#65a885", "#77a8d9"];
+  const pieces = Array.from({ length: 25 }, (_, index) => {
+    const piece = document.createElement("span");
+    piece.style.setProperty("--left", `${2 + index * 4}%`);
+    piece.style.setProperty("--color", colors[index % colors.length]);
+    piece.style.setProperty("--delay", `${(index * 37) % 320}ms`);
+    piece.style.setProperty("--duration", `${1150 + (index * 139) % 650}ms`);
+    piece.style.setProperty("--drift", `${(index % 2 ? 1 : -1) * (8 + index % 11)}px`);
+    piece.style.setProperty("--spin", index % 2 ? "300deg" : "-270deg");
+    return piece;
+  });
+  celebration.replaceChildren(...pieces);
 }
 
 function updateHeldButtons() {
@@ -131,6 +159,8 @@ function startRound(hero) {
   lastFrame = null;
   displayedNumber = null;
   score.textContent = "0 / 3";
+  delete card.dataset.result;
+  celebration.replaceChildren();
   setDragonStatus("waiting");
   announcement.textContent = "Get ready. Ten seconds until the round starts.";
   heroes.hidden = true;
@@ -149,6 +179,8 @@ changeHero.addEventListener("click", () => {
   clearInput();
   round = newRound("ready");
   score.textContent = "0 / 3";
+  delete card.dataset.result;
+  celebration.replaceChildren();
   setDragonStatus("waiting");
   announcement.textContent = "";
   message.textContent = "Choose your hero";
@@ -163,6 +195,8 @@ function updateCountdown() {
   if (displayedNumber === number) return;
   displayedNumber = number;
   countdown.textContent = number;
+  countdown.toggleAttribute("data-final", number === 1);
+  pop(countdown, .78, 1.12);
   message.hidden = number !== 1;
   if (number === 1) {
     message.textContent = "The foxes are arriving!";
@@ -193,6 +227,9 @@ function finish(result) {
   action.textContent = won ? "Play again" : "Try again";
   roundActions.hidden = false;
   overlay.hidden = false;
+  card.dataset.result = result;
+  pop(card, .94, 1.04);
+  if (won) celebrate();
   announcement.textContent = message.textContent;
   start.focus({ preventScroll: true });
 }
@@ -206,6 +243,7 @@ function setDragonStatus(status) {
   round.dragon.status = status;
   dragonLabel.dataset.status = status;
   dragonLabel.textContent = dragonLabels[status];
+  if (status === "following" || status === "safe") pop(dragonLabel);
 }
 
 function followHero(player, dragon, dt) {
@@ -234,6 +272,7 @@ function updateRound(dt) {
     player.carrying = null;
     round.saved += 1;
     score.textContent = `${round.saved} / ${animals.length}`;
+    pop(scorePanel, .98, 1.15);
   }
 
   if (!player.carrying) {
