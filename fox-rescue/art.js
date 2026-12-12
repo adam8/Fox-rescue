@@ -17,6 +17,32 @@ const ART = {
   ],
 };
 
+function runnerParts(floor, body, legs) {
+  return {
+    floor,
+    body: new Path2D(body),
+    legs: legs.map(([outline, x, y, swing]) => ({ mask: new Path2D(outline), x, y, swing })),
+  };
+}
+
+// Masks and joints use the original PNG coordinates. The body overlaps each leg at its joint.
+const RUNNER_PARTS = {
+  girl: runnerParts(1391, "M0 0 H1095 V916 H0Z", [
+    ["M507 870 H742 V1437 H441 L468 1173Z", 568, 902, -.35],
+    ["M219 870 H533 L491 1180 L465 1437 H219Z", 384, 902, .35],
+  ]),
+  boy: runnerParts(1394, "M0 0 H1038 V1011 H0Z", [
+    ["M416 940 H700 V1515 H445 L432 1183Z", 524, 989, -.39],
+    ["M150 940 H441 L461 1515 H150Z", 309, 989, .39],
+  ]),
+  fox: runnerParts(800,
+    "M0 0 H1964 V801 H1018 V612 Q940 652 825 649 V801 H617 V626 Q565 608 517 567 Q482 537 440 550 L396 558 V801 H0Z", [
+      ["M810 605 L1013 593 L1023 801 H801Z", 927, 625, .65],
+      ["M513 559 L627 596 V746 H507Z", 562, 602, -.58],
+      ["M397 526 L519 538 L535 740 H395Z", 477, 550, .56],
+    ]),
+};
+
 function load(path) {
   if (!path) return null;
   const image = new Image();
@@ -202,11 +228,30 @@ function drawDen(ctx, den) {
   ctx.restore();
 }
 
-function cutout(ctx, image, height, flip = false) {
+function cutout(ctx, image, height) {
   const width = height * image.naturalWidth / image.naturalHeight;
-  ctx.save();
-  if (flip) ctx.scale(-1, 1);
   ctx.drawImage(image, -width / 2, -height, width, height);
+}
+
+function drawRunnerSprite(ctx, image, kind, height, stride, moving) {
+  const { body, legs, floor } = RUNNER_PARTS[kind];
+  const scale = height / image.naturalHeight;
+  ctx.save();
+  ctx.scale(kind === "fox" ? -scale : scale, scale);
+  ctx.translate(-image.naturalWidth / 2, -floor);
+  if (moving) {
+    for (const { mask, x, y, swing } of legs) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(stride * swing);
+      ctx.translate(-x, -y);
+      ctx.clip(mask);
+      ctx.drawImage(image, 0, 0);
+      ctx.restore();
+    }
+    ctx.clip(body);
+  }
+  ctx.drawImage(image, 0, 0);
   ctx.restore();
 }
 
@@ -274,14 +319,16 @@ export function createRenderer(canvas) {
   }
 
   function runner(actor, role, time) {
-    const step = actor.moving ? Math.sin(time * (role === "hero" ? 25 : 17)) * 6 : 0;
+    const isHero = role === "hero";
+    const stride = actor.moving ? Math.sin(time * (isHero ? 25 : 15)) : 0;
+    const step = stride * 6;
     ellipse(ctx, actor.x, GROUND + 1, role === "hero" ? 24 : 30, 6, "#4c4b352d");
     ctx.save();
     ctx.translate(actor.x, GROUND - Math.abs(step) * .35);
     ctx.scale(actor.facing, 1);
-    const sprite = role === "hero" ? images.heroes[actor.hero] : images.fox;
-    if (ready(sprite)) cutout(ctx, sprite, role === "hero" ? 98 : 69, role === "fox");
-    else if (role === "hero") drawHero(ctx, step);
+    const sprite = isHero ? images.heroes[actor.hero] : images.fox;
+    if (ready(sprite)) drawRunnerSprite(ctx, sprite, isHero ? actor.hero : "fox", isHero ? 98 : 69, stride, actor.moving);
+    else if (isHero) drawHero(ctx, step);
     else drawFox(ctx, step);
     if (actor.carrying) {
       animalAt(actor.carrying, role === "hero" ? 27 : 52, role === "hero" ? -28 : -22, .7);
