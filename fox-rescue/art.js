@@ -180,7 +180,7 @@ function landscape() {
   const skyLayer = layer(sky);
   const sunLayer = layer(sun);
   const cloudLayer = layer(clouds, 60);
-  const mountainLayer = layer(mountains, 124);
+  const mountainLayer = layer(mountains);
   const hillLayer = layer(illustratedHills, 130);
   const groundLayer = layer(foreground);
   const hillImage = load(ART.hills);
@@ -191,7 +191,7 @@ function landscape() {
     ctx.drawImage(skyLayer, 0, 0);
     ctx.drawImage(sunLayer, -travel * .009, 0);
     ctx.drawImage(cloudLayer, -60 - travel * .022, 0);
-    ctx.drawImage(mountainLayer, -124 - travel * .049, 0);
+    ctx.drawImage(mountainLayer, 0, 0);
     if (ready(hillImage)) {
       ctx.drawImage(hillImage, -130 - travel * .09, 29, WIDTH + 260, 425);
     } else {
